@@ -142,7 +142,7 @@
                             </div>
                             <div>
                                 <h4 class="font-extrabold text-pink-600 animate-pulse">השף הווירטואלי רוקח גלידה ייחודית...</h4>
-                                <p class="text-xs text-slate-500 mt-1">מודל ננו-בננה (Gemini Image) מייצר תמונה מרהיבה בשניות אלו</p>
+                                <p class="text-xs text-slate-500 mt-1">השף מצייר עבורך את הגלידה המדויקת לפי ההזמנה</p>
                             </div>
                             
                             <!-- Fun Educational Ice Cream Trivia while loading -->
@@ -358,7 +358,7 @@
 
     <!-- Footer Area -->
     <footer class="bg-white/40 py-3 text-center text-xs text-slate-500 font-semibold border-t border-slate-100">
-        <p>מיוצר באהבה לילדי ישראל • מופעל על ידי Gemini 3.1 Flash Image ו-Gemini 3 Flash 🚀</p>
+        <p>מיוצר באהבה לילדי ישראל 🍦🚀</p>
     </footer>
 
     <!-- Sound and Confetti Scripting + Game Logic -->
@@ -591,79 +591,94 @@
             document.getElementById('trivia-text').innerText = ICE_CREAM_TRIVIA[randomIdx];
         }
 
-        // Call Gemini API to generate the target Ice Cream image dynamically
+        // Flavor colors for the local SVG illustration (no external AI / tokens needed)
+        const FLAVOR_HEX = {
+            chocolate: '#7a3b12',
+            vanilla:   '#fbe7a1',
+            strawberry:'#fb7699',
+            pistachio: '#8fd694',
+            blueberry: '#8189f0'
+        };
+
+        // Draw the exact target ice cream as a clean SVG illustration, fully offline
+        function renderLocalIceCreamSVG(recipe) {
+            const cx = 200;
+            const scoopR = 58;
+            const count = recipe.scoopsCount;
+            const baseY = 250;   // where the container top sits
+            const step = 74;     // vertical spacing between stacked scoops
+
+            const scoopY = [];   // index 0 = bottom scoop
+            for (let i = 0; i < count; i++) scoopY.push(baseY - i * step);
+            const topY = scoopY[count - 1];
+
+            const parts = [];
+
+            // --- Container ---
+            if (recipe.container === 'cone') {
+                parts.push(`<path d="M142 ${baseY} L258 ${baseY} L200 388 Z" fill="#e0a860" stroke="#b9822f" stroke-width="3"/>`);
+                for (let k = -3; k <= 3; k++) {
+                    parts.push(`<line x1="${200 + k * 16}" y1="${baseY}" x2="200" y2="388" stroke="#b9822f" stroke-width="1.2" opacity="0.5"/>`);
+                }
+                parts.push(`<line x1="152" y1="${baseY + 28}" x2="248" y2="${baseY + 28}" stroke="#b9822f" stroke-width="1.2" opacity="0.5"/>`);
+                parts.push(`<line x1="164" y1="${baseY + 60}" x2="236" y2="${baseY + 60}" stroke="#b9822f" stroke-width="1.2" opacity="0.5"/>`);
+            } else {
+                parts.push(`<path d="M150 ${baseY} L250 ${baseY} L236 378 L164 378 Z" fill="#f9a8d4" stroke="#db6ba6" stroke-width="3"/>`);
+                parts.push(`<rect x="146" y="${baseY - 12}" width="108" height="20" rx="10" fill="#f472b6" stroke="#db6ba6" stroke-width="3"/>`);
+            }
+
+            // --- Scoops (bottom first so upper ones overlap on top) ---
+            for (let i = 0; i < count; i++) {
+                const hex = FLAVOR_HEX[recipe.scoops[i]] || '#fbe7a1';
+                parts.push(`<circle cx="${cx}" cy="${scoopY[i]}" r="${scoopR}" fill="${hex}" stroke="rgba(0,0,0,0.12)" stroke-width="2"/>`);
+                parts.push(`<ellipse cx="${cx - 18}" cy="${scoopY[i] - 20}" rx="20" ry="13" fill="#ffffff" opacity="0.35"/>`);
+            }
+
+            // --- Syrup drizzle over the scoops ---
+            if (recipe.syrup !== 'none') {
+                const syrupColor = recipe.syrup === 'chocolate' ? '#5a2d0c' : '#d98a1f';
+                parts.push(`<path d="M${cx - 46} ${topY - 6} q10 30 -6 52 q30 6 44 34 q18 -26 44 -12 q-8 -30 12 -58 q-24 14 -44 -6 q-22 18 -44 -4 Z" fill="${syrupColor}" opacity="0.9"/>`);
+            }
+
+            // --- Topping on the top scoop ---
+            if (recipe.topping === 'cherry') {
+                parts.push(`<path d="M200 ${topY - scoopR - 2} q14 -22 26 -20" stroke="#3f7d20" stroke-width="4" fill="none" stroke-linecap="round"/>`);
+                parts.push(`<circle cx="200" cy="${topY - scoopR + 4}" r="12" fill="#e11d48" stroke="#9f1239" stroke-width="2"/>`);
+                parts.push(`<circle cx="196" cy="${topY - scoopR}" r="3" fill="#ffffff" opacity="0.7"/>`);
+            } else if (recipe.topping === 'sprinkles') {
+                const colors = ['#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#a855f7', '#ec4899'];
+                for (let s = 0; s < 16; s++) {
+                    const ang = Math.random() * Math.PI * 2;
+                    const rr = Math.random() * scoopR * 0.8;
+                    const sx = cx + Math.cos(ang) * rr;
+                    const sy = topY - Math.abs(Math.sin(ang)) * scoopR * 0.7 - 4;
+                    const rot = Math.floor(Math.random() * 180);
+                    parts.push(`<rect x="${sx.toFixed(1)}" y="${sy.toFixed(1)}" width="10" height="4" rx="2" fill="${colors[s % colors.length]}" transform="rotate(${rot} ${sx.toFixed(1)} ${sy.toFixed(1)})"/>`);
+                }
+            }
+
+            return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><rect width="400" height="400" fill="#fff7fb"/>${parts.join('')}</svg>`;
+        }
+
+        // Render the target Ice Cream locally — no API, no tokens required
         async function fetchIceCreamImage(recipe) {
             rotateTrivia();
             document.getElementById('target-image').classList.add('hidden');
             document.getElementById('image-error-fallback').classList.add('hidden');
             document.getElementById('image-loading-placeholder').classList.remove('hidden');
 
-            // Format English recipe description for Gemini 3.1 Flash Image model
-            const containerObj = CONTAINER_TYPES.find(c => c.id === recipe.container);
-            const toppingObj = TOPPINGS.find(t => t.id === recipe.topping);
-            const syrupObj = SYRUPS.find(s => s.id === recipe.syrup);
+            // Build a data URI from the SVG illustration of the exact recipe
+            const svg = renderLocalIceCreamSVG(recipe);
+            const imageUrl = 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
 
-            let scoopDescription = "";
-            if (recipe.scoopsCount === 1) {
-                const f = AVAILABLE_FLAVORS.find(fl => fl.id === recipe.scoops[0]);
-                scoopDescription = `one single scoop of ${f.nameEng}`;
-            } else if (recipe.scoopsCount === 2) {
-                const bottom = AVAILABLE_FLAVORS.find(fl => fl.id === recipe.scoops[0]);
-                const top = AVAILABLE_FLAVORS.find(fl => fl.id === recipe.scoops[1]);
-                scoopDescription = `two stacked scoops, with ${bottom.nameEng} at the bottom and ${top.nameEng} on top of it`;
-            } else {
-                const bottom = AVAILABLE_FLAVORS.find(fl => fl.id === recipe.scoops[0]);
-                const middle = AVAILABLE_FLAVORS.find(fl => fl.id === recipe.scoops[1]);
-                const top = AVAILABLE_FLAVORS.find(fl => fl.id === recipe.scoops[2]);
-                scoopDescription = `three stacked scoops, with ${bottom.nameEng} at the bottom, ${middle.nameEng} in the middle, and ${top.nameEng} on top`;
-            }
-
-            const toppingText = toppingObj.id !== 'none' ? `It is decorated with ${toppingObj.nameEng}.` : 'It has no solid toppings.';
-            const syrupText = syrupObj.id !== 'none' ? `It is drizzled with ${syrupObj.nameEng}.` : 'It has no syrup.';
-
-            // The exact structured generation prompt
-            const prompt = `A clean, appetizing, premium food photograph of a cute dessert served in a ${containerObj.nameEng}. It has ${scoopDescription}. ${toppingText} ${syrupText} Clean bright pastel background, studio lighting, cute friendly 3D render style, highly legible ice cream layers, appetizing, extremely clear and clean visual details.`;
-
-            try {
-                // Fetch image using gemini-3.1-flash-image-preview
-                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image-preview:generateContent?key=${API_KEY}`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        contents: [{
-                            role: 'user',
-                            parts: [{ text: prompt }]
-                        }],
-                        generationConfig: {
-                            responseModalities: ['IMAGE'],
-                            imageConfig: { aspectRatio: "1:1" }
-                        }
-                    })
-                });
-
-                if (!response.ok) {
-                    throw new Error("API call failed");
-                }
-
-                const result = await response.json();
-                const part = result?.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
-
-                if (part && part.inlineData?.data) {
-                    const imageUrl = `data:${part.inlineData.mimeType};base64,${part.inlineData.data}`;
-                    const imgElement = document.getElementById('target-image');
-                    imgElement.src = imageUrl;
-                    
-                    // Show image, hide loaders
-                    imgElement.classList.remove('hidden');
-                    document.getElementById('image-loading-placeholder').classList.add('hidden');
-                } else {
-                    throw new Error("No inline image data in response");
-                }
-
-            } catch (error) {
-                console.error("Failed to generate image via API, triggering fallback:", error);
-                useFallbackStaticImage();
-            }
+            // Keep the playful "chef is preparing" animation briefly, then reveal
+            setTimeout(() => {
+                if (currentRecipe !== recipe) return; // a newer recipe was loaded meanwhile
+                const imgElement = document.getElementById('target-image');
+                imgElement.src = imageUrl;
+                imgElement.classList.remove('hidden');
+                document.getElementById('image-loading-placeholder').classList.add('hidden');
+            }, 900);
         }
 
         // Fallback generator in case of network issues or limits
@@ -899,106 +914,20 @@
                 return;
             }
 
-            // Show full-screen loading spinner overlay on action button
+            // Show a short "analyzing" state on the action button for a nice feel
             const submitBtn = document.getElementById('btn-submit');
             const originalHtml = submitBtn.innerHTML;
             submitBtn.disabled = true;
-            submitBtn.innerHTML = `<span>מנתח את ההזמנה שלך ב-AI... 🤖</span>`;
-
-            // Prepare details of current actual recipe to match
-            const targetContainer = CONTAINER_TYPES.find(c=>c.id===currentRecipe.container).nameHeb;
-            const targetTopping = TOPPINGS.find(t=>t.id===currentRecipe.topping).nameHeb;
-            const targetSyrup = SYRUPS.find(s=>s.id===currentRecipe.syrup).nameHeb;
-            
-            const targetFlavors = currentRecipe.scoops.map((fId, index) => {
-                const flavorName = AVAILABLE_FLAVORS.find(f => f.id === fId).nameHeb;
-                let pos = "בודד";
-                if (currentRecipe.scoopsCount === 2) {
-                    pos = index === 0 ? "תחתון" : "עליון";
-                } else if (currentRecipe.scoopsCount === 3) {
-                    pos = index === 0 ? "תחתון" : (index === 1 ? "אמצעי" : "עליון");
-                }
-                return `${flavorName} (${pos})`;
-            }).join(', ');
-
-            // Define meticulous grading instructions for Gemini 3 Flash
-            const systemPrompt = `אתה שף גלידה מומחה, חביב, מעצים ומעודד במיוחד שפונה לילדים בכיתות ד'-ו' בעברית חמה ומלאת הומור.
-             תפקידך להשוות את הזמנת הגלידה הכתובה של הילד למתכון האמיתי והמקורי שיש לנו, תוך דגש קפדני על דקדוק, ניסוח, פעלים וכמויות.
-             
-             המתכון האמיתי של הגלידה שמופיעה בתמונה:
-             כלי הגשה: ${targetContainer}
-             כמות כדורים: ${currentRecipe.scoopsCount} כדורים
-             טעמים וסדרם (מלמטה למעלה): ${targetFlavors}
-             תוספת מלמעלה: ${targetTopping}
-             רוטב: ${targetSyrup}
-
-             חוקי הבדיקה הקשוחים שלך להזמנה כתובה:
-             1. כמויות מדויקות: הילד חייב לרשום מילים המציינות כמות ("כדור אחד", "שני כדורים", "שלושה כדורים" או "כפול"). אם הילד סתם רשם רשימת מילים ללא כמויות ברורות, הורד ציון.
-             2. שימוש בפעלים וניסוח משפטי: הילד חייב להשתמש בפעלי הזמנה (למשל: "אני רוצה", "אשמח לקבל", "נא לשים", "לקשט ב-", "למזוג רוטב"). הזמנה שהיא סתם רשימת מילים יבשה ("קונוס וניל תות דובדבן") צריכה לקבל ציון נמוך מ-60 והנחיה לשפר את הניסוח!
-             3. מילות יחס וסדר: הילד צריך להסביר מה למעלה ומה למטה באמצעות מילים מתאימות ("מעליו", "מתחתיו", "בבסיס", "בראש").
-             4. שגיאות כתיב: התעלם לחלוטין משגיאות כתיב קלות ותמימות, אך אל תתעלם מהיעדר פעלים או חוסר סדר ברור.
-
-             ציון מעבר (success) חייב להיות 85 ומעלה. הילד צריך להרגיש מאותגר אך לקבל פידבק חיובי, ברור ומפורט בדיוק מה היה חסר (פועל, מילת סדר, כלי הגשה, כמות).
-
-             החזר תמיד ובאופן מוחלט אך ורק קובץ JSON תואם לסכמה, ללא הקדמות או תוספות חיצוניות כלל.`;
-
-            const userQuery = `ההזמנה שכתב הילד: "${userInputText}"`;
+            submitBtn.innerHTML = `<span>מנתח את ההזמנה שלך... 🤖</span>`;
 
             document.getElementById('toy-unboxing-area').classList.add('hidden');
 
-            try {
-                // Call standard Gemini text generation for evaluation
-                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${API_KEY}`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        contents: [{ parts: [{ text: userQuery }] }],
-                        generationConfig: {
-                            responseMimeType: "application/json",
-                            responseSchema: {
-                                type: "OBJECT",
-                                properties: {
-                                    score: { type: "INTEGER", description: "ציון בין 0 ל-100 על סמך איכות הכתיבה והניסוח" },
-                                    success: { type: "BOOLEAN", description: "האם הציון הוא 85 ומעלה וההזמנה דקדוקית ומושלמת" },
-                                    feedback: { type: "STRING", description: "משוב חם, חיובי ומקדם בעברית המפרט מה הילד עשה מעולה בניסוח ומה שכח לשפר" }
-                                },
-                                required: ["score", "success", "feedback"]
-                            }
-                        },
-                        systemInstruction: {
-                            parts: [{ text: systemPrompt }]
-                        }
-                    })
-                });
-
-                if (!response.ok) {
-                    throw new Error("Evaluation api failed");
-                }
-
-                const result = await response.json();
-                const jsonText = result.candidates?.[0]?.content?.parts?.[0]?.text;
-                const parsedResult = JSON.parse(jsonText);
-
-                // Handle parsed scores
-                const isSuccess = parsedResult.success || parsedResult.score >= 85;
-                
-                if (isSuccess) {
-                    playSound('success');
-                    triggerConfetti();
-                    awardRandomPrize(); // Award awesome toy!
-                } else {
-                    playSound('fail');
-                }
-
-                showFeedbackModal(isSuccess, parsedResult.score, parsedResult.feedback);
-
-            } catch (error) {
-                console.error("Evaluation Error:", error);
-                evaluateLevel2Fallback(userInputText);
-            } finally {
+            // Evaluate fully locally — no API, no tokens required
+            setTimeout(() => {
                 submitBtn.disabled = false;
                 submitBtn.innerHTML = originalHtml;
-            }
+                evaluateLevel2Fallback(userInputText);
+            }, 700);
         }
 
         function evaluateLevel2Fallback(text) {
@@ -1052,7 +981,7 @@
             }
 
             const isSuccess = score >= 80;
-            let feedback = `<strong>ניתוח הזמנה מפורט (מערכת גיבוי):</strong><br><br>`;
+            let feedback = `<strong>ניתוח ההזמנה שלך:</strong><br><br>`;
             
             if (isSuccess) {
                 feedback += `עבודה מצוינת! הצלחתם לנסח הזמנה נכונה שכוללת: ${matchedElements.join(', ')}.<br><br>השף שמח להגיש לכם את הגלידה! 🎉`;
